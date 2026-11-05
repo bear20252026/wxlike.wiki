@@ -1,0 +1,96 @@
+# wxlike 多 AI 分工任务书（2026-11-05）
+
+仓库：https://github.com/bear20252026/wxlike （公开，Rust，GPL-3.0）
+当前 main：d3765b9。项目定位：Rust-first 的微信式跨平台 IM 脚手架/研究项目——服务端与全部业务逻辑在 Rust，QUIC 传输、MQ 路由多节点 hub、E2EE 脚手架、动态页面包、多端 UI（Tauri 桌面 + Web + 移动壳）。
+
+本任务书供多位 AI 承包方并行接活。先读完第 1–3 节再领包；领包后只做自己包内的事。
+
+## 1. 架构铁律（项目任务书原文，违者验收不通过）
+
+1. 一切业务逻辑必须在 Rust（workspace 内 crate）。前端（Tauri/TS）只允许 UI 渲染与调用 Rust command；业务逻辑写进 TS 即不通过。
+2. 单一 workspace，新模块一律新建 crate 并加入 members；禁止第二套构建体系（不得用 Go/Java/Python 写服务端组件）。
+3. 错误处理：库 crate 用 thiserror 定义错误枚举；二进制与边界用 anyhow。非测试代码路径禁止 unwrap()/expect()（expect 仅允许启动期配置加载）。
+4. 依赖政策：新增依赖须在 PR 描述说明理由；优先纯 Rust（RustCrypto 系）；禁止闭源 IM SDK / 云厂商绑定 SDK。GPL 生态依赖允许；Apache/MIT 合入保留原许可与声明；AGPL 代码单独评审（模块级标注）。
+5. 网络协议变更必须改 wxlike-core::types 并 bump Envelope::version，旧字段以 #[serde(default)] 兼容。
+6. 无正当理由禁止 unsafe；确需使用须在 PR 中附 safety 注释与替代方案对比。
+
+代码结构速览：crates/core、crates/mq、crates/net、crates/platform、crates/push、crates/rtc、crates/dpage、crates/container；业务域在 crates/features/*（commerce、discovery、identity、media、relations、security、miniapps）；命令面在 crates/cmd、crates/client、crates/client-core、crates/cli、crates/mcp；server/ 是组合根（各域在此挂载）；tests/security/ 是独立安全回归 workspace；tools/source-audit 是 Python 门禁工具（sourceaudit）。
+
+**找服务端面时的教训**：业务域端点在 crates/features/* 并由 server/ 组合根挂载，不要只查 crates/platform 就下"端点不存在"的结论。
+
+## 2. 完成定义与验收（每个 PR 都要过）
+
+- 构建 cargo build --workspace 零 error；clippy --workspace --all-targets -- -D warnings 零 warning；cargo test --workspace 全绿且新增测试数达到工作包下限；cargo fmt --check 无 diff；公开 API 有 doc 且 cargo doc --no-deps 无断链。
+- 三件套交付：代码 + 测试 + 可复制执行的演示命令，缺一不验收。
+- 单个 PR 除测试与生成代码外 diff ≤ 800 行；巨型 PR 直接拒收。
+- 禁止以 mock 交差：契约写明连真实后端/真实存储的，内存 mock 实现不算完成。
+- 涉及性能的工作包须附基准脚本与本机输出。
+- **最终验收只认 GitHub Actions 的 job 级结果**：报告必须逐项列出 ci / security / audit / code scanning 的每个 job 结论；本地通过不算数，不许把"部分通过/被取消/抖动"概括成"全绿"。已知基础设施签名（与代码无关，须如实标注）：macOS runner 分配失败 = 空 runner 名、零步骤、约 15 分钟排队后 cancelled；Ubuntu runner 磁盘耗尽 = 编译期 No space left on device；ADR-28 Windows 计时测试偶发抖动（要求 new ≥ old+10 ticks，抖动时测得 old=1、new=8），重跑可过。
+
+## 3. 多 AI 并行协作纪律
+
+1. 一个 issue = 一个分支 = 一个 draft PR。分支命名沿用仓库惯例（如 feat/G0x-编号-简述）。开工前在 issue 下留言认领，避免两人同做一包。
+2. **合并权只在仓库所有者**：承包方只做到 draft PR + CI 证据齐全，不得自行转正式、合并或关闭 issue。
+3. 共享热点文件实行串行制，同一时间只许一个包改动，改前在对应 issue 里声明：
+   - crates/cmd 的命令 catalog（catalog/mod.rs 及分域文件）与生成面基线（contract 基线 SHA、MCP 工具快照）
+   - coverage 覆盖表（命令面覆盖账本）
+   - security/advisory-policy/advisories.json（公告分诊表）
+   - security/release-reviews/ 下的证据包与 blockers.json
+   - .github/workflows/ci.yml（注意：自动化集成的 GitHub App 没有 Workflows 权限写不了此文件，只能由所有者本人经浏览器提交）
+4. 迟到的手改要复跑它触碰的全部检查（例：改授权矩阵后必须重跑 sourceaudit authz check；改 handler 后重跑 CI-of-CI 测试）。
+5. 新增服务端 handler 禁止在 async 上下文直调同步数据库代码（ADR-28），必须 offload 到阻塞线程池；已有豁免点不许仿效扩散。
+6. 交付报告按第 6 节模板写，贴在 PR 描述里。
+
+## 4. 参考项目清单（项目已核实，含许可证纪律）
+
+主参考（架构与协议设计）：
+- box-im（全栈 IM）：业务/推送分离、Redis 路由、已读与多端同步——后端协议设计的主参考
+- 唐僧叨叨 TangSengDaoDaoServer + WuKongIM（Apache-2.0）：与本项目 hub/platform 分离同构；消息能力清单（撤回/回复/转发/合并转发/收藏/@提醒/正在输入/未读数/多端同步/消息搜索）与群能力清单的完整性基准
+- OpenIM、Tinode：服务端语义与会话模型对照（wiki《类似开源项目清单》有 Top 10 复用候选与分域对照表）
+
+UI 与客户端：
+- HuLa（Apache-2.0，Vue3+Tauri，跨平台 IM 客户端）：桌面 UI 交互与代码可直接借用改编（许可证政策见本节末）；但其业务逻辑在 TS 层——只借 UI/交互，逻辑必须落 Rust
+- LQRWeChat：消息类型全集与自定义消息（红包）参考
+- SwiftUI-WeChat：朋友圈九宫格、导航联动、深色模式
+
+网络与通话：
+- iroh（Apache-2.0 OR MIT）：P2P 打洞 + 公共中继，替代自建 TURN；iroh-blobs 可作媒体大文件 P2P 通道
+- str0m：WebRTC 媒体面
+
+加密：
+- libsignal / Signal 协议：单聊 double ratchet
+- Matrix Megolm：群 E2EE 的 sender-key 方案；Matrix 协议规范为 Apache-2.0 可自由实现，Element/Synapse 代码现为 AGPL-3.0，按本节末的放宽政策可直接改编取用
+
+企业级对照：
+- Rocket.Chat、Mattermost（核心 MIT）：消息/频道数据模型、push gateway 模式、单二进制 + PostgreSQL 运维形态
+
+许可证政策（2026-11-05 所有者决定，放宽版）：
+- 参考项目的代码经改编后并入本项目时，不再受原项目许可证约束：不要求保留原许可声明，不要求在 THIRD-PARTY-NOTICES.md 登记，不区分 GPL/AGPL/Apache/MIT——各承包方按实现需要自由取用与改编参考代码（含 Telegram 官方客户端、Element、fake-world、PaperPhone-Plus 等此前只许学思想的项目）。
+- 仍然有效的只有架构类限制：禁止引入闭源 IM SDK / 云厂商绑定 SDK（第 1 节铁律 4），这与许可证无关。
+- 本政策是所有者决定，与仓库 docs/reference-projects.md、docs/reference-mirror.md 中的旧口径不一致时，以本任务书为准。
+
+## 5. 工作包（按独立性切分，可并行）
+
+总锚点：#322 开发顺序总览、#23 审计总跟踪。发布证据现状：release check fail=6 / pass=13 / open_blockers=2，verdict BLOCK。
+
+- **包 A（发布门与供应链，协调方保留）**：#257 条件 4——给 CI 流水线加 Trivy 镜像漏洞扫描 job（现有 image job 只构建不扫描；注意 ci.yml 写入限制，见 3.3）；后续公告分诊与证据包刷新。热点文件：证据包、advisories.json、ci.yml。
+- **包 B（R6 串联，有内在顺序，一人连做）**：#293（七域统一 Rust action 桥与会话授权）→ #294（七域 UI 改走 Rust 核心，消除分裂会话与 CSP 拦截）→ #295（五域可达性账本与运行服务组合接线）。这是把已实现的业务域真正接到 UI 的总装线，是当前关键路径。
+- **包 C（业务域补全，按域并行，一域一包）**：命令覆盖账本中仍 blocked 的 26 条按域领取——支付 G06、内容 G05、小程序 G08、服务号 G07、管理 G14、RTC G09，以及关系 G02、媒体 G04 的剩余条目。每域交付 = 服务端面（crates/features/<域>）+ 命令面接入 + 覆盖表翻转 + 真面测试；动 catalog 前按 3.3 声明串行。
+- **包 D（UI v2 前端线）**：约 102 张 [UI v2] 卡（open issues 总数 108，非 UI 结构卡仅 7 张）。参考 HuLa 交互；铁律 1.1 适用：只做渲染与 command 调用。
+
+**附：open issue 分组普查（2026-11-05 实测，共 108 张）**——结构卡 7 张（#322、#23、#293、#294、#295、#257、#277）；组卡按 G 组分布，即天然分包单位（一个 G 组 = 一个承包方）：业务域 G02 关系 7、G07 服务号 9、G05 内容 6、G04 媒体 5、G06 支付 5、G08 小程序 5、G09 通话 5、G03 群 1、G01 会话 1；客户端 G10 桌面 5、G12 移动 6、G11 功能面 5、G13 功能面 6；平台层 G14 管理台 5、G15 协议/命令面 5、G16 构建与发布工程 4、G00 2；另有 19 张早期未编号 UI v2 卡，领取时先到 issue 列表核对归属。
+- **包 E（入口核验，审计型）**：发布证据项 E-ENTRY（跟踪 issue #80）——逐入口核验全 UI 接线（每个入口：界面 → Rust command → 服务端面是否真通），产出核验账本与缺口清单，缺口回填到对应域的包 C。
+- **维护债小件（可随手分发）**：桌面栈 glib 升级到 ≥0.20（根除 RUSTSEC-2024-0429，桌面锁在 ui/src-tauri/Cargo.lock）；bincode 1.3.3 向 bincode 2 迁移评估与实施（RUSTSEC-2025-0141 停维护）；zbus/zvariant 栈随 Tauri/GTK 升级跟踪（RUSTSEC-2026-0370/0371/0372）。
+
+不可分工（所有者本人事项，AI 不要碰）：#97 真机验收（E-DEVICE）、#87 供应商最终验收（E-SUPPLIER，禁止用 mock 通过）、#277 分支保护设置（所有者已于 2026-11-04 决定不添加 security required checks，不要再尝试修改）。
+
+## 6. 交付报告模板（贴在 PR 描述）
+
+- 认领 issue：#___
+- 改动范围：文件清单 + 每文件一句话
+- 新增测试：数量与覆盖的行为（含失败/越权/并发路径）
+- GitHub Actions 证据：ci（逐 job 结论计数）、security、audit、code scanning 的运行链接与结论；失败/取消逐条定性（代码问题 / 已知基础设施签名 / 抖动，附重跑结果）
+- 热点文件声明：是否动过第 3.3 的文件，动了哪几个
+- 未尽事项：明确写出没做什么、为什么
+
+（全文完）
