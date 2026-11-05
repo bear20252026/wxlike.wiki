@@ -80,6 +80,20 @@ UI 与客户端：
 
 **附：open issue 分组普查（2026-11-05 实测，共 108 张）**——结构卡 7 张（#322、#23、#293、#294、#295、#257、#277）；组卡按 G 组分布，即天然分包单位（一个 G 组 = 一个承包方）：业务域 G02 关系 7、G07 服务号 9、G05 内容 6、G04 媒体 5、G06 支付 5、G08 小程序 5、G09 通话 5、G03 群 1、G01 会话 1；客户端 G10 桌面 5、G12 移动 6、G11 功能面 5、G13 功能面 6；平台层 G14 管理台 5、G15 协议/命令面 5、G16 构建与发布工程 4、G00 2；另有 19 张早期未编号 UI v2 卡，领取时先到 issue 列表核对归属。
 - **包 E（入口核验，审计型）**：发布证据项 E-ENTRY（跟踪 issue #80）——逐入口核验全 UI 接线（每个入口：界面 → Rust command → 服务端面是否真通），产出核验账本与缺口清单，缺口回填到对应域的包 C。
+- **包 F：组件采纳（12 域调研裁决，2026-11-05 所有者全部采纳；许可证不作阻挡，详细证据见《wxlike 可用但未用的开源组件清单（12 域调研）》页）**
+  - API 文档：utoipa + utoipa-axum（HTTP 面自动生成 OpenAPI；WS/QUIC 协议单独成文）
+  - 任务队列：apalis（PG/Redis 后端）+ tokio-cron-scheduler（定时）；不在 NATS 上手搓队列
+  - 拼音检索：pinyin（建索引）+ ib-pinyin / ib-matcher（简拼/全拼/双拼匹配）
+  - 内容审核：aho-corasick + Sensitive-lexicon（文本粗筛）+ Falconsai NSFW sidecar（图片，仅裸露检测）+ 人工复核
+  - 可观测性：GlitchTip（错误追踪，Sentry 协议）；日志 Loki（OTLP 接入）或 OpenObserve，落地时二选一
+  - 文件预览/转换：Gotenberg sidecar（必装 CJK 字体、跟安全补丁；转换走异步任务）
+  - 压测：k6（WS/HTTP/gRPC）+ workspace 内自写 quinn 压测器（QUIC/消息扩散；k6 无 QUIC 支持）
+  - 表情与贴纸：Twemoji（jdecked fork）+ Emojibase 数据；贴纸采用 Telegram 包格式（WebP/Lottie-TGS/WebM），FFmpeg 转换
+  - 推送：Gorush 网关（APNs/FCM/华为）+ 厂商通道逐家自研；前置——小米/vivo/OPPO 须企业开发者账号 + 应用上架才有正式推送（OPPO 通知栏推送上架后另行申请），魅族/华为个人账号即可；软件著作权、隐私政策、应用签名先行；禁用闭源聚合服务
+  - 管理台：AdminX 先 spike 验证、保持可替换（备选 Refine + 自研管理 API）
+  - 功能开关：暂不上，先用 remote_config 表；需要时选 Flipt v2
+  - TURN：不单独部署 coturn（LiveKit 内嵌 TURN 已够）；仅 str0m 冷备路径需要时再议
+
 - **维护债小件（可随手分发）**：桌面栈 glib 升级到 ≥0.20（根除 RUSTSEC-2024-0429，桌面锁在 ui/src-tauri/Cargo.lock）；bincode 1.3.3 向 bincode 2 迁移评估与实施（RUSTSEC-2025-0141 停维护）；zbus/zvariant 栈随 Tauri/GTK 升级跟踪（RUSTSEC-2026-0370/0371/0372）。
 
 不可分工（所有者本人事项，AI 不要碰）：#97 真机验收（E-DEVICE）、#87 供应商最终验收（E-SUPPLIER，禁止用 mock 通过）、#277 分支保护设置（所有者已于 2026-11-04 决定不添加 security required checks，不要再尝试修改）。
