@@ -55,7 +55,7 @@ UI 与客户端：
 
 网络与通话：
 - iroh（Apache-2.0 OR MIT）：P2P 打洞 + 公共中继，替代自建 TURN；iroh-blobs 可作媒体大文件 P2P 通道
-- str0m：WebRTC 媒体面
+- LiveKit（ADR-25，2026-11-05 所有者确认执行）：通话媒体面，作 sidecar 基础设施部署；信令、通话状态机、token 签发与房间审计仍在 Rust；官方 Rust SDK 供各端接入；服务端 Egress 自动录制关闭（只许客户端录制）；str0m（crates/rtc、crates/sfu）转冷备，单一引擎在线
 
 加密：
 - libsignal / Signal 协议：单聊 double ratchet
