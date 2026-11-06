@@ -1,7 +1,7 @@
 # wxlike 多 AI 分工任务书（2026-11-05）
 
 仓库：https://github.com/bear20252026/wxlike （公开，Rust，GPL-3.0）
-当前 main：d3765b9。项目定位：Rust-first 的微信式跨平台 IM 脚手架/研究项目——服务端与全部业务逻辑在 Rust，QUIC 传输、MQ 路由多节点 hub、E2EE 脚手架、动态页面包、多端 UI（Tauri 桌面 + Web + 移动壳）。
+当前 main：写作时为 f5b2ca2（2026-11-05）；接手前先 `gh api repos/bear20252026/wxlike/commits?per_page=1` 现读，别照抄本页这个会过期的 sha。项目定位：Rust-first 的微信式跨平台 IM 脚手架/研究项目——服务端与全部业务逻辑在 Rust，QUIC 传输、MQ 路由多节点 hub、E2EE 脚手架、动态页面包、多端 UI（Tauri 桌面 + Web + 移动壳）。
 
 本任务书供多位 AI 承包方并行接活。先读完第 1–3 节再领包；领包后只做自己包内的事。
 
@@ -71,12 +71,12 @@ UI 与客户端：
 
 ## 5. 工作包（按独立性切分，可并行）
 
-总锚点：#322 开发顺序总览、#23 审计总跟踪。发布证据现状：release check fail=6 / pass=13 / open_blockers=2，verdict BLOCK。
+总锚点：#322 开发顺序总览、#23 审计总跟踪。发布证据现状：release check fail=6 / pass=13 / open_blockers=2，verdict BLOCK（2026-11-05 在 main 工作副本复跑 `python -m sourceaudit release check`，exit 3；计数口径：`not_applicable` 带 reason 记 ok，两条 open blocker 各计一条 fail，所以 17 个必需项里 pass 12 + ok 1 = 13）。
 
-- **包 A（发布门与供应链，协调方保留）**：#257 条件 4——给 CI 流水线加 Trivy 镜像漏洞扫描 job（现有 image job 只构建不扫描；注意 ci.yml 写入限制，见 3.3）；后续公告分诊与证据包刷新。热点文件：证据包、advisories.json、ci.yml。
+- **包 A（发布门与供应链，协调方保留）**：#257 条件 4——给 CI 流水线加 Trivy 镜像漏洞扫描 job（现有 image job 只构建不扫描；注意 ci.yml 写入限制，见 3.3）；后续公告分诊与证据包刷新。热点文件：证据包、advisories.json、ci.yml。注意证据项 E-IMAGE 只覆盖 digest 锁定 + SBOM 可复现性，不含扫描，别把它当成扫描已落地（标题口径修正见 PR #354，未并入前以 latest.json 原文为准）。
 - **包 B（R6 串联，有内在顺序，一人连做）**：#293（七域统一 Rust action 桥与会话授权）→ #294（七域 UI 改走 Rust 核心，消除分裂会话与 CSP 拦截）→ #295（五域可达性账本与运行服务组合接线）。这是把已实现的业务域真正接到 UI 的总装线，是当前关键路径。
-- **包 C（业务域补全，按域并行，一域一包）**：命令覆盖账本中仍 blocked 的 26 条按域领取——支付 G06、内容 G05、小程序 G08、服务号 G07、管理 G14、RTC G09，以及关系 G02、媒体 G04 的剩余条目。每域交付 = 服务端面（crates/features/<域>）+ 命令面接入 + 覆盖表翻转 + 真面测试；动 catalog 前按 3.3 声明串行。
-- **包 D（UI v2 前端线）**：约 102 张 [UI v2] 卡（open issues 总数 108，非 UI 结构卡仅 7 张）。参考 HuLa 交互；铁律 1.1 适用：只做渲染与 command 调用。
+- **包 C（业务域补全，按域并行，一域一包）**：命令覆盖账本中仍 blocked 的 26 条按域领取——管理 G14 5 条、内容 G05 5 条、小程序 G08 4 条、支付 G06 4 条、服务号 G07 4 条、关系 G02 2 条、媒体 G04 1 条（聊天记录迁移与备份）、RTC G09 1 条（挂在 messaging 域的「语音/视频通话」条目上，`crates/cmd/data/entries/` 里没有独立的 rtc 文件）。每域交付 = 服务端面（crates/features/<域>）+ 命令面接入 + 覆盖表翻转 + 真面测试；动 catalog 前按 3.3 声明串行。
+- **包 D（UI v2 前端线）**：101 张 [UI v2] 卡（open issues 总数 108 = 结构卡 7 + UI v2 101）。参考 HuLa 交互；铁律 1.1 适用：只做渲染与 command 调用。
 
 **附：open issue 分组普查（2026-11-05 实测，共 108 张）**——结构卡 7 张（#322、#23、#293、#294、#295、#257、#277）；组卡按 G 组分布，即天然分包单位（一个 G 组 = 一个承包方）：业务域 G02 关系 7、G07 服务号 9、G05 内容 6、G04 媒体 5、G06 支付 5、G08 小程序 5、G09 通话 5、G03 群 1、G01 会话 1；客户端 G10 桌面 5、G12 移动 6、G11 功能面 5、G13 功能面 6；平台层 G14 管理台 5、G15 协议/命令面 5、G16 构建与发布工程 4、G00 2；另有 19 张早期未编号 UI v2 卡，领取时先到 issue 列表核对归属。
 - **包 E（入口核验，审计型）**：发布证据项 E-ENTRY（跟踪 issue #80）——逐入口核验全 UI 接线（每个入口：界面 → Rust command → 服务端面是否真通），产出核验账本与缺口清单，缺口回填到对应域的包 C。
