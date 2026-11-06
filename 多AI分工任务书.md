@@ -96,7 +96,7 @@ UI 与客户端：
 
 - **维护债小件（可随手分发）**：桌面栈 glib 升级到 ≥0.20（根除 RUSTSEC-2024-0429，桌面锁在 ui/src-tauri/Cargo.lock）；bincode 1.3.3 向 bincode 2 迁移评估与实施（RUSTSEC-2025-0141 停维护）；zbus/zvariant 栈随 Tauri/GTK 升级跟踪（RUSTSEC-2026-0370/0371/0372）。
 
-不可分工（所有者本人事项，AI 不要碰）：#97 真机验收、#87 供应商最终验收、#277 分支保护设置。三者已从发布台账移除（PR #355 待并入：E-DEVICE / E-SUPPLIER 两个证据项与 EVIDENCE-DEVICE、CI-REQUIRED-CHECKS 两条 blocker），所以它们不再让 release check 变红；但**移除的是记账，不是事实**——没有真机记录就不能宣称移动端可用，没有真实供应商通道就不能宣称支付/短信/推送在生产通，安全 job 变红目前也拦不住合并（main required 仅 `gate`，`enforce_admins: false`）。#277 的所有者决定（2026-11-04 不加 security required checks）保持不变，不要再尝试修改，也不要用本地 JSON 冒充服务器配置。
+不可分工（所有者本人事项，AI 不要碰）：#97 真机验收、#87 供应商最终验收、#277 分支保护设置。三者已从发布台账移除（PR #355，已并入 main：E-DEVICE / E-SUPPLIER 两个证据项与 EVIDENCE-DEVICE、CI-REQUIRED-CHECKS 两条 blocker），所以它们不再让 release check 变红；但**移除的是记账，不是事实**——没有真机记录就不能宣称移动端可用，没有真实供应商通道就不能宣称支付/短信/推送在生产通，安全 job 变红目前也拦不住合并（main required 仅 `gate`，`enforce_admins: false`）。#277 的所有者决定（2026-11-04 不加 security required checks）保持不变，不要再尝试修改，也不要用本地 JSON 冒充服务器配置。
 
 发布判定有三套互不相认的门禁，别把其中一套的绿读成另一套：A `python -m sourceaudit release check`（读 `security/release-reviews/`，只在手动 dispatch 的 security job 里跑）；B `python ci/jobs/build/check_gaps.py --release`（读 `ci/jobs/policy/known-gaps.json`；2026-11-06 起只剩 `PAYMENT-CALLBACK-REPLAY` 一条 `blocks_release: true` 且 open，它红就 exit 1）；C `make_release_manifest.py --require-clean`（release.yml 在 publish=true 时加，除 B 的结果外还要求镜像按 digest 钉住、SBOM、三个桌面平台已签名、android/ios 证据存在、真机证据已校验）。**目前只有支付防重放（PAYMENT-CALLBACK-REPLAY）被所有者明确要求继续作为硬门槛保留**：PR #357（已并入）把另外 6 条缺口的 `blocks_release` 降为 false（条目仍 `status: open`，owner/task/evidence 一个没删），并把 `--require-clean` 里的真机证据判定拆到新的 `--require-device-evidence` 开关（默认关）。所以移动端从此可以在没有真机校验的情况下发布——这条不再由门禁兜底，别把它读成"已经验过"。
 
