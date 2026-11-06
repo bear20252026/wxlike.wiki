@@ -73,13 +73,13 @@ UI 与客户端：
 
 总锚点：#322 开发顺序总览、#23 审计总跟踪。发布证据现状：release check fail=6 / pass=13 / open_blockers=2，verdict BLOCK（2026-11-05 在 main 工作副本复跑 `python -m sourceaudit release check`，exit 3；计数口径：`not_applicable` 带 reason 记 ok，两条 open blocker 各计一条 fail，所以 17 个必需项里 pass 12 + ok 1 = 13）。这组数字是 main 实况；PR #355 并入后 A 套会变成 fail=0 / 14 项 / exit 0（PASS），那时也别读成「可以发布」——见下一节的三套门禁。
 
-- **包 A（发布门与供应链，协调方保留）**：#257 条件 4——给 CI 流水线加 Trivy 镜像漏洞扫描 job（现有 image job 只构建不扫描；注意 ci.yml 写入限制，见 3.3）；后续公告分诊与证据包刷新。热点文件：证据包、advisories.json、ci.yml。注意证据项 E-IMAGE 只覆盖 digest 锁定 + SBOM 可复现性，不含扫描，别把它当成扫描已落地（标题口径修正见 PR #354，未并入前以 latest.json 原文为准）。
+- **包 A（发布门与供应链，协调方保留）**：#257 条件 4——给 CI 流水线加 Trivy 镜像漏洞扫描 job（现有 image job 只构建不扫描；注意 ci.yml 写入限制，见 3.3）；后续公告分诊与证据包刷新。热点文件：证据包、advisories.json、ci.yml。注意证据项 E-IMAGE 只覆盖 digest 锁定 + SBOM 可复现性，不含扫描，别把它当成扫描已落地（标题口径修正已并入，见 PR #354）。
 - **包 B（R6 串联，有内在顺序，一人连做）**：#293（七域统一 Rust action 桥与会话授权）→ #294（七域 UI 改走 Rust 核心，消除分裂会话与 CSP 拦截）→ #295（五域可达性账本与运行服务组合接线）。这是把已实现的业务域真正接到 UI 的总装线，是当前关键路径。
 - **包 C（业务域补全，按域并行，一域一包）**：命令覆盖账本中仍 blocked 的 26 条按域领取——管理 G14 5 条、内容 G05 5 条、小程序 G08 4 条、支付 G06 4 条、服务号 G07 4 条、关系 G02 2 条、媒体 G04 1 条（聊天记录迁移与备份）、RTC G09 1 条（挂在 messaging 域的「语音/视频通话」条目上，`crates/cmd/data/entries/` 里没有独立的 rtc 文件）。每域交付 = 服务端面（crates/features/<域>）+ 命令面接入 + 覆盖表翻转 + 真面测试；动 catalog 前按 3.3 声明串行。
 - **包 D（UI v2 前端线）**：101 张 [UI v2] 卡（open issues 总数 108 = 结构卡 7 + UI v2 101）。参考 HuLa 交互；铁律 1.1 适用：只做渲染与 command 调用。
 
 **附：open issue 分组普查（2026-11-05 实测，共 108 张）**——结构卡 7 张（#322、#23、#293、#294、#295、#257、#277）；组卡按 G 组分布，即天然分包单位（一个 G 组 = 一个承包方）：业务域 G02 关系 7、G07 服务号 9、G05 内容 6、G04 媒体 5、G06 支付 5、G08 小程序 5、G09 通话 5、G03 群 1、G01 会话 1；客户端 G10 桌面 5、G12 移动 6、G11 功能面 5、G13 功能面 6；平台层 G14 管理台 5、G15 协议/命令面 5、G16 构建与发布工程 4、G00 2；另有 19 张早期未编号 UI v2 卡，领取时先到 issue 列表核对归属。
-- **包 E（入口核验，审计型；已不再是发布门槛）**：跟踪 issue #80——逐入口核验全 UI 接线（每个入口：界面 → Rust command → 服务端面是否真通），产出核验账本与缺口清单，缺口回填到对应域的包 C。发布证据项 E-ENTRY 已按 2026-11-05 所有者决定从台账移除（PR #355 待并入），所以本包不做完不会让 release check 变红；但「入口通没通」仍是需要人工捞的行为债，别把它读成已验证。
+- **包 E（入口核验，审计型；已不再是发布门槛）**：跟踪 issue #80——逐入口核验全 UI 接线（每个入口：界面 → Rust command → 服务端面是否真通），产出核验账本与缺口清单，缺口回填到对应域的包 C。发布证据项 E-ENTRY 已按 2026-11-05 所有者决定从台账移除（已并入：PR #355），所以本包不做完不会让 release check 变红；但「入口通没通」仍是需要人工捞的行为债，别把它读成已验证。
 - **包 F：组件采纳（12 域调研裁决，2026-11-05 所有者全部采纳；许可证不作阻挡，详细证据见《wxlike 可用但未用的开源组件清单（12 域调研）》页）**
   - API 文档：utoipa + utoipa-axum（HTTP 面自动生成 OpenAPI；WS/QUIC 协议单独成文）
   - 任务队列：apalis（PG/Redis 后端）+ tokio-cron-scheduler（定时）；不在 NATS 上手搓队列
@@ -98,7 +98,7 @@ UI 与客户端：
 
 不可分工（所有者本人事项，AI 不要碰）：#97 真机验收、#87 供应商最终验收、#277 分支保护设置。三者已从发布台账移除（PR #355 待并入：E-DEVICE / E-SUPPLIER 两个证据项与 EVIDENCE-DEVICE、CI-REQUIRED-CHECKS 两条 blocker），所以它们不再让 release check 变红；但**移除的是记账，不是事实**——没有真机记录就不能宣称移动端可用，没有真实供应商通道就不能宣称支付/短信/推送在生产通，安全 job 变红目前也拦不住合并（main required 仅 `gate`，`enforce_admins: false`）。#277 的所有者决定（2026-11-04 不加 security required checks）保持不变，不要再尝试修改，也不要用本地 JSON 冒充服务器配置。
 
-发布判定有三套互不相认的门禁，别把其中一套的绿读成另一套：A `python -m sourceaudit release check`（读 `security/release-reviews/`，只在手动 dispatch 的 security job 里跑）；B `python ci/jobs/build/check_gaps.py --release`（读 `ci/jobs/policy/known-gaps.json`，7 条 `blocks_release: true` 且 open 就 exit 1）；C `make_release_manifest.py --require-clean`（release.yml 在 publish=true 时加，除 B 的结果外还要求镜像按 digest 钉住、SBOM、三个桌面平台已签名、android/ios 证据存在、真机证据已校验）。**目前只有支付防重放（PAYMENT-CALLBACK-REPLAY）被所有者明确要求继续作为硬门槛保留**：PR #357 已把另外 6 条缺口的 `blocks_release` 降为 false（条目仍 `status: open`，owner/task/evidence 一个没删），并把 `--require-clean` 里的真机证据判定拆到新的 `--require-device-evidence` 开关（默认关）。所以移动端从此可以在没有真机校验的情况下发布——这条不再由门禁兜底，别把它读成"已经验过"。
+发布判定有三套互不相认的门禁，别把其中一套的绿读成另一套：A `python -m sourceaudit release check`（读 `security/release-reviews/`，只在手动 dispatch 的 security job 里跑）；B `python ci/jobs/build/check_gaps.py --release`（读 `ci/jobs/policy/known-gaps.json`；2026-11-06 起只剩 `PAYMENT-CALLBACK-REPLAY` 一条 `blocks_release: true` 且 open，它红就 exit 1）；C `make_release_manifest.py --require-clean`（release.yml 在 publish=true 时加，除 B 的结果外还要求镜像按 digest 钉住、SBOM、三个桌面平台已签名、android/ios 证据存在、真机证据已校验）。**目前只有支付防重放（PAYMENT-CALLBACK-REPLAY）被所有者明确要求继续作为硬门槛保留**：PR #357（已并入）把另外 6 条缺口的 `blocks_release` 降为 false（条目仍 `status: open`，owner/task/evidence 一个没删），并把 `--require-clean` 里的真机证据判定拆到新的 `--require-device-evidence` 开关（默认关）。所以移动端从此可以在没有真机校验的情况下发布——这条不再由门禁兜底，别把它读成"已经验过"。
 
 ## 6. 交付报告模板（贴在 PR 描述）
 
